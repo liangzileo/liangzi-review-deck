@@ -1,0 +1,13 @@
+# Exclude all private user video/audio/project data & local assets
+data/projects/
+assets/
+local_private/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+node_modules/
+.env
+.env.*

@@ -1,0 +1,65 @@
+{
+  "slug": "demo-project",
+  "title": "示例多轨审片工程",
+  "fps": 50,
+  "width": 1080,
+  "height": 1920,
+  "duration": 30.0,
+  "tracks": [
+    {
+      "id": "trk_fx",
+      "name": "动效 / 文字",
+      "badge": "AI透明层",
+      "color": "#a855f7",
+      "kind": "fx",
+      "visible": true,
+      "muted": false,
+      "locked": false,
+      "clips": []
+    },
+    {
+      "id": "trk_broll",
+      "name": "样片 / 花絮",
+      "badge": "实拍+对比",
+      "color": "#10b981",
+      "kind": "broll",
+      "visible": true,
+      "muted": false,
+      "locked": false,
+      "clips": []
+    },
+    {
+      "id": "trk_main",
+      "name": "主口播 / 快闪",
+      "badge": "原片为主",
+      "color": "#3b82f6",
+      "kind": "main",
+      "visible": true,
+      "muted": false,
+      "locked": false,
+      "clips": []
+    },
+    {
+      "id": "trk_sfx",
+      "name": "独立音效",
+      "badge": "AI添加",
+      "color": "#f59e0b",
+      "kind": "audio",
+      "visible": true,
+      "muted": false,
+      "locked": false,
+      "clips": []
+    },
+    {
+      "id": "trk_bgm",
+      "name": "背景音乐 BGM",
+      "badge": "AI添加",
+      "color": "#06b6d4",
+      "kind": "audio",
+      "visible": true,
+      "muted": false,
+      "locked": false,
+      "clips": []
+    }
+  ]
+}

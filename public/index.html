@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>凉子极速看片台 v3.1 · 实时多轨合成</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">凉子极速看片台</span>
+        <span class="live-pill">REAL-TIME 多轨</span>
+      </div>
+      <select id="projectSelect" class="select-ctrl"
+        data-tip-title="切换视频项目"
+        data-tip-desc="选择当前要审片和微调的多轨工程。"></select>
+    </div>
+
+    <div class="topbar-center">
+      <button id="btnUndo" class="btn btn-undo" disabled
+        data-tip-title="撤销上一步" data-tip-key="⌘Z"
+        data-tip-desc="不小心把片段拖错、剪短错、藏错或画错红圈，点这里立刻退回上一步，画面会同步恢复。">↩ 撤销</button>
+      <button id="btnRedo" class="btn btn-undo" disabled
+        data-tip-title="重做" data-tip-key="⇧⌘Z"
+        data-tip-desc="把刚才撤销掉的那一步重新恢复回来。">↪ 重做</button>
+      <button id="btnResetAll" class="btn btn-ghost btn-mini"
+        data-tip-title="恢复原始版本"
+        data-tip-desc="放弃当前所有剪辑和画圈修改，把整条时间线还原成最开始导进来的原版状态。">重置原版</button>
+      <span id="saveIndicator" class="save-pill"
+        data-tip-title="双向共享工程状态"
+        data-tip-desc="你的每一次修改都会实时写成明文 edl_state.json 存盘，AI 可以直接精确读取你做的全部改动。">已就绪</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btnGuides" class="btn btn-ghost"
+        data-tip-title="构图蓝图与样式参考"
+        data-tip-desc="打开基于你 iPhone 16 Pro 抖音截图精确标定的 9:16 构图安全区蓝图与关键词动效参考图。">📐 安全区蓝图</button>
+      <button id="btnQr" class="btn btn-ghost"
+        data-tip-title="手机同 Wi-Fi 扫码看片"
+        data-tip-desc="生成局域网二维码，拿 iPhone 16 Pro 相机一扫就能在真机竖屏看片、听外放并同步画圈提意见。">📱 手机扫码</button>
+      <button id="btnExport" class="btn btn-primary"
+        data-tip-title="查看并导出改动清单给 AI"
+        data-tip-desc="自动把你当前的时间线和最初原版做精确对比，列出所有剪短、删减、隐藏、移动、变焦和红圈意见，直接发给我即可按单出终版或剪映草稿。">📋 导出改动清单 <span id="diffBadge" class="badge-cnt hidden">0</span></button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- Upper Half -->
+    <section class="upper-pane">
+      <!-- Left Column -->
+      <aside class="side-col side-left">
+        <!-- Collapsible Safe-Zone Accordion (Default Collapsed & ALL OFF!) -->
+        <div class="accordion">
+          <button class="accordion-head" id="btnToggleSafeZone" type="button"
+            data-tip-title="安全区透明参考遮罩"
+            data-tip-desc="默认全关不挡画面。需要检查抖音、小红书、视频号有没有挡住字或裁边时，点这里展开勾选，仅审片参考，绝不写进输出视频。">
+            <span class="acc-title">
+              <span>🛡️ 安全区透明遮罩</span>
+              <span id="safeZoneSummary" class="acc-pills off">已关闭</span>
+            </span>
+            <span class="acc-arrow" id="safeZoneArrow">▸</span>
+          </button>
+          <div class="accordion-body collapsed" id="safeZoneBody">
+            <div class="sub-hint">仅看片叠加参考，绝不进成片</div>
+            <div class="toggle-list">
+              <label class="toggle-item" data-tip-title="抖音安全区（16 Pro 实测）" data-tip-desc="红区=顶栏/底栏/右侧点赞绝对禁区；橙区=合集/弹幕尽量避开区；青虚线=全面屏左右 60px 满屏裁剪出血线。">
+                <input type="checkbox" id="ovDouyin" /><span class="swatch sw-red"></span>
+                <span class="toggle-text"><strong>抖音 · 16 Pro 实测</strong><small>顶/右/底禁区 · 橙避开 · 青出血</small></span>
+              </label>
+              <label class="toggle-item" data-tip-title="小红书竖屏 + 3:4 封面框" data-tip-desc="标出小红书顶部、右侧互动、底部笔记标题区，以及信息流 3:4 封面可见框。">
+                <input type="checkbox" id="ovXhs" /><span class="swatch sw-pink"></span>
+                <span class="toggle-text"><strong>小红书 + 3:4 封面框</strong><small>顶/右/底 + 3:4 信息流可见区</small></span>
+              </label>
+              <label class="toggle-item" data-tip-title="微信视频号安全区" data-tip-desc="标出视频号顶部操作栏、右侧点赞与底部文案/扩展链接挂载遮挡区。">
+                <input type="checkbox" id="ovShipinhao" /><span class="swatch sw-amber"></span>
+                <span class="toggle-text"><strong>微信视频号</strong><small>顶/右/底文案与扩展挂载区</small></span>
+              </label>
+              <label class="toggle-item" data-tip-title="B 站竖屏安全区" data-tip-desc="标出 B 站竖屏播放器的顶部返回栏、右侧三连按钮和底部文案进度区。">
+                <input type="checkbox" id="ovBili" /><span class="swatch sw-blue"></span>
+                <span class="toggle-text"><strong>B 站竖屏</strong><small>顶栏 / 右侧三连 / 底栏</small></span>
+              </label>
+              <label class="toggle-item" data-tip-title="拍摄构图与黄金文字参考线" data-tip-desc="绿色上框=头顶大字带；绿色下框=口播主字幕最安全固定带；虚线=建议头顶与人眼三分线。">
+                <input type="checkbox" id="ovFraming" /><span class="swatch sw-green"></span>
+                <span class="toggle-text"><strong>构图 &amp; 字幕参考线</strong><small>头顶 23% / 人眼 34% / 上下文字带</small></span>
+              </label>
+            </div>
+            <div class="slider-row" data-tip-title="遮罩透明度" data-tip-desc="调淡或加深安全区参考线的透明度，方便同时看清画面细节。">
+              <label for="ovOpacity">透明度</label>
+              <input type="range" id="ovOpacity" min="10" max="100" value="60" />
+              <span id="ovOpacityVal">60%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Clip Property Inspector -->
+        <div class="card inspector-card">
+          <div class="card-head">
+            <h3>选中片段属性</h3>
+            <span id="inspSourceBadge" class="src-pill hidden"></span>
+          </div>
+
+          <div id="inspEmpty" class="insp-empty">
+            <p><strong>把鼠标停在任意按钮上，都会弹出大白话说明。</strong></p>
+            <p>• 点下方时间线里的任意色块，就能查看它是<strong>原片</strong>还是 <strong>AI添加</strong>的，并实时调整。</p>
+            <p>• 选中某个动效或样片后按 <strong><code>V</code> 键</strong>，可以只把这一个片段暂时隐藏/恢复显示，方便对比效果。</p>
+          </div>
+
+          <div id="inspContent" class="insp-content hidden">
+            <div class="insp-title" id="inspTitle"></div>
+            <div class="insp-detail" id="inspDetail"></div>
+            <div class="insp-time-row mono" id="inspTimeRange"></div>
+
+            <!-- Real Live Visual Transform -->
+            <div id="inspTransformBlock" class="insp-block hidden">
+              <div class="insp-label">画面实时变换（也可直接在右侧视频上拖动）</div>
+              <div class="slider-row" data-tip-title="左右移动画面" data-tip-desc="把当前选中的动效或画面实时往左或往右挪动，立刻生效。"><label>左右 X</label><input type="range" id="trX" min="-50" max="50" step="0.5" value="0" /><span id="trXVal">0%</span></div>
+              <div class="slider-row" data-tip-title="上下移动画面" data-tip-desc="把当前选中的动效或画面实时往上或往下挪动，避开人脸或平台遮挡。"><label>上下 Y</label><input type="range" id="trY" min="-50" max="50" step="0.5" value="0" /><span id="trYVal">0%</span></div>
+              <div class="slider-row" data-tip-title="缩放大小" data-tip-desc="实时放大或缩小当前选中的动效、样片或画面层。"><label>缩放</label><input type="range" id="trScale" min="30" max="180" step="1" value="100" /><span id="trScaleVal">100%</span></div>
+              <div class="slider-row" data-tip-title="不透明度" data-tip-desc="调低不透明度可以让动效或画面变半透明，实时看到叠加质感。"><label>透明度</label><input type="range" id="trOpacity" min="10" max="100" step="1" value="100" /><span id="trOpacityVal">100%</span></div>
+            </div>
+
+            <!-- Real Live Volume Gain -->
+            <div class="insp-block">
+              <div class="slider-row" data-tip-title="片段独立音量" data-tip-desc="只调节这一个片段的声音大小（0% = 静音），播放时立刻能听出区别。"><label>🔊 音量</label><input type="range" id="clipVol" min="0" max="150" step="5" value="100" /><span id="clipVolVal">100%</span></div>
+            </div>
+
+            <div class="insp-actions">
+              <button id="btnInspToggleDisable" class="btn btn-mini"
+                data-tip-title="隐藏/显示当前片段" data-tip-key="V / ⇧E"
+                data-tip-desc="类似剪映(FCP模式)的 V 键：只把当前选中的这一个动效或样片暂时隐藏不出画面/声音，但留在时间线原位不删掉，再按一次立刻恢复。">👁 隐藏这段 (V)</button>
+              <button id="btnInspSplit" class="btn btn-mini"
+                data-tip-title="在红线位置一刀切开" data-tip-key="B"
+                data-tip-desc="以红色播放头为切口，把当前片段切成左右两段，方便删掉不要的一半。">✂️ 分割</button>
+              <button id="btnInspDelete" class="btn btn-mini btn-danger"
+                data-tip-title="删除这段素材" data-tip-key="Del"
+                data-tip-desc="把这段从时间线彻底删除；如果底部开启了「后续跟随」，后面的素材会自动往前补齐。">🗑 删除</button>
+              <button id="btnInspResetTransform" class="btn btn-mini"
+                data-tip-title="重置位置与缩放"
+                data-tip-desc="把这段的左右、上下、缩放、透明度一键恢复回默认居中 100%。">↩ 重置变换</button>
+            </div>
+            <input type="text" id="inspMemo" class="input-ctrl full" placeholder="给这段写一句备注（如：换第3张样片 / 字再淡一点）..."
+              data-tip-title="片段文字备注" data-tip-desc="直接记在这段素材上的修改要求，会自动出现在给 AI 的改动清单里。" />
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Live Multi-Track Composited Stage -->
+      <section class="stage-col">
+        <div class="stage-wrap">
+          <div class="video-frame" id="videoFrame">
+            <div id="compositorMount" class="compositor-mount"></div>
+            <svg id="overlaySvg" class="overlay-svg" viewBox="0 0 1080 1920" preserveAspectRatio="none"></svg>
+            <canvas id="drawCanvas" class="draw-canvas" width="540" height="960"></canvas>
+            <div id="stageInteract" class="stage-interact"></div>
+
+            <div id="drawPopover" class="draw-popover hidden">
+              <div class="pop-head">
+                <span id="drawPopTime" class="mono">✏️ 00:00.00 画圈标注</span>
+                <button id="btnClearStrokes" class="btn-link">重画红圈</button>
+              </div>
+              <textarea id="drawPopInput" class="textarea-ctrl" rows="2" placeholder="说说红圈这里想怎么改（Enter 保存，Esc 取消）..."></textarea>
+              <div class="pop-foot">
+                <button id="btnDrawCancel" class="btn btn-mini">退出画圈</button>
+                <button id="btnDrawSave" class="btn btn-primary btn-mini">保存标注</button>
+              </div>
+            </div>
+
+            <div id="stageHud" class="stage-hud"></div>
+          </div>
+        </div>
+
+        <!-- Transport & Mode Bar -->
+        <div class="transport-bar">
+          <div class="ctrl-group">
+            <button id="btnPlay" class="btn btn-icon"
+              data-tip-title="播放 / 暂停" data-tip-key="Space"
+              data-tip-desc="实时播放当前所有可见轨道合成后的画面与声音。">▶</button>
+            <button id="btnBack1s" class="btn btn-mini"
+              data-tip-title="后退 1 秒" data-tip-key="⇧←"
+              data-tip-desc="让红色播放头往回跳 1 秒。">-1s</button>
+            <button id="btnPrevFrame" class="btn btn-mini"
+              data-tip-title="上一帧" data-tip-key="←"
+              data-tip-desc="逐帧往回挪一帧（0.02 秒），精细对口型或卡点。">‹帧</button>
+            <button id="btnNextFrame" class="btn btn-mini"
+              data-tip-title="下一帧" data-tip-key="→"
+              data-tip-desc="逐帧往后挪一帧（0.02 秒），精细检查切换瞬间。">帧›</button>
+            <button id="btnFwd1s" class="btn btn-mini"
+              data-tip-title="前进 1 秒" data-tip-key="⇧→"
+              data-tip-desc="让红色播放头往前跳 1 秒。">+1s</button>
+          </div>
+          <div class="timecode-box" data-tip-title="当前时间码 / 全片时长" data-tip-desc="格式为 分:秒.百分之一秒，精确到 0.01 秒。">
+            <span id="tcCurrent">00:00.00</span>
+            <span class="tc-sep">/</span>
+            <span id="tcDuration">00:00.00</span>
+          </div>
+          <div class="ctrl-group">
+            <select id="speedSelect" class="select-ctrl mini"
+              data-tip-title="审片播放倍速"
+              data-tip-desc="0.5x 慢放检查快闪/卡点细节；1.5x~2x 快速过一遍全片节奏。">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+            </select>
+            <button id="btnModeDraw" class="btn btn-accent btn-mini"
+              data-tip-title="画面画圈提意见" data-tip-key="D"
+              data-tip-desc="暂停当前画面，直接用红笔在视频上画圈标出问题并写一句说明，自动记入右侧清单，AI 看一眼就懂。">✏️ 画圈标意见</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live Auto-Diff & Red-Circle List -->
+      <aside class="side-col side-right">
+        <div class="card changes-card">
+          <div class="card-head">
+            <h3>实时改动 &amp; 画圈清单 <span id="changesCount" class="count-pill">0</span></h3>
+            <span class="hint">AI 可直接读取</span>
+          </div>
+          <div id="changesList" class="changes-list"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Bottom Full-Width Real NLE Multi-Track Timeline -->
+    <section class="timeline-pane">
+      <div class="tl-toolbar">
+        <div class="tl-tools-left">
+          <button id="btnToolToggleDisable" class="btn btn-mini"
+            data-tip-title="隐藏 / 显示选中片段" data-tip-key="V / ⇧E"
+            data-tip-desc="对应剪映(FCP预设)的 V 键：只隐藏当前选中的这一个动效或样片（不影响同轨其他内容），方便对比有它和没它的区别；再按一次恢复。">👁 隐藏/显示 (V)</button>
+          <button id="btnToolSplit" class="btn btn-mini"
+            data-tip-title="在红线处分割片段" data-tip-key="B"
+            data-tip-desc="把红线压住的选中片段一刀切开成两段，方便删掉中间口误或单独移动后半段。">✂️ 分割 (B)</button>
+          <button id="btnToolTrimLeft" class="btn btn-mini"
+            data-tip-title="快速前裁（切掉红线左边）" data-tip-key="Q"
+            data-tip-desc="像剪映里的 Q 键：直接把选中片段在红线左边的开头切掉；若开了「后续跟随」，后面素材会自动左移补齐空档。">⇤ 前裁 (Q)</button>
+          <button id="btnToolTrimRight" class="btn btn-mini"
+            data-tip-title="快速后裁（切掉红线右边）" data-tip-key="W"
+            data-tip-desc="像剪映里的 W 键：直接把选中片段在红线右边的尾巴切掉；若开了「后续跟随」，后面素材会自动往前接上。">⇥ 后裁 (W)</button>
+          <button id="btnToolDelete" class="btn btn-mini"
+            data-tip-title="删除选中片段" data-tip-key="Del"
+            data-tip-desc="从时间线上彻底删掉选中的片段（可随时按 ⌘Z 撤销）。">🗑 删除</button>
+
+          <span class="tl-sep"></span>
+
+          <div class="ripple-box"
+            data-tip-title="后续跟随（剪短或删除时，后面素材怎么动）"
+            data-tip-desc="• 全轨一起跟随：剪短/删掉主口播某段时，后面所有轨道（口播+动效+样片+音效）整体前移，音画不错位！&#10;• 仅本轨跟随：只让同一条轨道后面的片段自动前移/后移，不留空档。&#10;• 独立剪（后面不动）：只改这一段，后面全部保持原位，剪短会留空档。">
+            <span class="tl-lbl">后续跟随</span>
+            <select id="rippleMode" class="select-ctrl mini">
+              <option value="all" selected>全轨一起跟随</option>
+              <option value="track">仅本轨跟随</option>
+              <option value="off">独立剪(后面不动)</option>
+            </select>
+          </div>
+
+          <label class="tl-check"
+            data-tip-title="磁性吸附对齐"
+            data-tip-desc="打开后，拖动片段靠近红线或相邻片段边缘时，会自动像磁铁一样吸齐贴合（出现青色竖线），不容易留 1 帧黑缝。">
+            <input type="checkbox" id="chkSnap" checked /> 🧲 磁性吸附
+          </label>
+        </div>
+
+        <div class="tl-tools-right">
+          <label class="tl-check"
+            data-tip-title="画面追红线（自动滚屏）"
+            data-tip-desc="勾选后，播放视频时如果红线走出了当前窗口视野，时间线会自动跟着往右滚动，让你一直看得到正在播的片段。">
+            <input type="checkbox" id="chkFollow" checked /> 画面追红线
+          </label>
+          <button id="btnZoomOut" class="btn btn-mini"
+            data-tip-title="缩小时间线视野"
+            data-tip-desc="把时间线缩窄，一屏看到更长的时间范围（也可在时间线上按住 ⌘ + 滚轮缩放）。">－</button>
+          <input type="range" id="tlZoom" min="6" max="80" value="30"
+            data-tip-title="时间线横向缩放"
+            data-tip-desc="往右拉放大能看清每一句短口播和 0.5 秒快闪；往左拉缩小看整体段落结构。" />
+          <button id="btnZoomIn" class="btn btn-mini"
+            data-tip-title="放大时间线视野"
+            data-tip-desc="把时间线拉宽，方便精确微调 0.1 秒的剪辑点和快闪切换。">＋</button>
+          <button id="btnZoomFit" class="btn btn-mini"
+            data-tip-title="适配全片长度"
+            data-tip-desc="一键把整支视频从头到尾完整缩放到当前屏幕宽度里，一眼看全局。">全片</button>
+        </div>
+      </div>
+
+      <div class="tl-body">
+        <div class="tl-headers">
+          <div class="tl-ruler-corner"
+            data-tip-title="5 层分轨视图"
+            data-tip-desc="从上到下按真实画面叠放顺序排列：动效最顶层 → 样片/花絮中间层 → 主口播底层 → 独立音效与 BGM。">轨道分层</div>
+          <div id="tlHeadersList" class="tl-headers-list"></div>
+        </div>
+
+        <div class="tl-scroll" id="tlScroll">
+          <div class="tl-canvas" id="tlCanvas">
+            <div class="tl-ruler" id="tlRuler"></div>
+            <div id="tlTracksContainer" class="tl-tracks"></div>
+            <div id="snapLine" class="snap-line hidden"></div>
+            <div class="tl-playhead" id="tlPlayhead">
+              <div class="tl-playhead-head" data-tip-title="红色播放头" data-tip-desc="按住左右拖动可以像剪映一样实时刷看任意一帧画面。"></div>
+              <div class="tl-playhead-line"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Global Smart Hover Explanation Tooltip -->
+  <div id="richTooltip" class="rich-tooltip hidden">
+    <div class="rt-head">
+      <strong id="rtTitle"></strong>
+      <kbd id="rtKey" class="hidden"></kbd>
+    </div>
+    <div id="rtDesc" class="rt-desc"></div>
+  </div>
+
+  <!-- Modals -->
+  <div id="modalQr" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalQr"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-head"><h3>📱 iPhone 同 Wi-Fi 扫码看片</h3><button class="modal-close" data-close="modalQr">✕</button></div>
+      <div class="qr-body">
+        <p>手机和 Mac 连同一 Wi-Fi，用 iPhone 相机扫码即可真机看片、画圈提意见：</p>
+        <div class="qr-box"><img id="qrImg" alt="二维码" /></div>
+        <div class="lan-url-row"><code id="lanUrlText">http://...</code><button id="btnCopyLan" class="btn btn-mini">复制</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalGuides" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalGuides"></div>
+    <div class="modal-card modal-xl">
+      <div class="modal-head"><h3>📐 9:16 构图安全区蓝图</h3><button class="modal-close" data-close="modalGuides">✕</button></div>
+      <div class="guide-tabs">
+        <button class="tab-btn active" data-guide="/assets/blueprint_9x16_safezone.png">① 构图与五平台安全区蓝图</button>
+        <button class="tab-btn" data-guide="/assets/typography_styles_4up.png">② 关键词动效样式参考</button>
+      </div>
+      <div class="guide-img-wrap"><img id="guideImg" src="/assets/blueprint_9x16_safezone.png" alt="蓝图" /></div>
+    </div>
+  </div>
+
+  <div id="modalExport" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalExport"></div>
+    <div class="modal-card modal-md">
+      <div class="modal-head"><h3>📋 改动清单（自动对比原版生成）</h3><button class="modal-close" data-close="modalExport">✕</button></div>
+      <p class="sub-hint">所有修改已实时保存在本地 <code>edl_state.json</code> 与 <code>review_brief.md</code>。直接复制给我，或跟我说“按看片台的改动出下一版 / 出剪映草稿”即可：</p>
+      <textarea id="briefPreview" class="textarea-ctrl brief-text" rows="16" readonly></textarea>
+      <div class="modal-foot">
+        <button id="btnCopyBrief" class="btn btn-primary">一键复制清单</button>
+        <button class="btn btn-ghost" data-close="modalExport">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/engine.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
